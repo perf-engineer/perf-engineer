@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, rm } from "node:fs/promises";
+import { mkdir, readlink, rm } from "node:fs/promises";
 import { join } from "node:path";
 
 /** 可见登录窗口由 Core 统一管理独立临时 profile，宿主 Agent 不接触任何 Cookie 或凭据。 */
@@ -117,18 +117,64 @@ export class CoreVisibleLoginLauncher implements VisibleLoginHost {
     });
     return {
       kill: async () => {
-        await chrome.kill();
+        await terminateChromeGracefully(chrome);
       }
     };
   }
 }
 
-/** 等待 Chrome 释放 SingletonLock，避免紧接着启动 headless Lighthouse 时报 profile 被占用。 */
+function isProcessAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "EPERM";
+  }
+}
+
+/** 先发送 SIGTERM 让 Chrome 有机会写回会话并清理 Singleton* 锁文件，超时后再兜底调用 chrome.kill()。 */
+async function terminateChromeGracefully(
+  chrome: { pid?: number; kill(): Promise<void> | void },
+  gracefulTimeoutMs = 2500
+): Promise<void> {
+  if (process.platform !== "win32" && chrome.pid && isProcessAlive(chrome.pid)) {
+    try {
+      process.kill(-chrome.pid, "SIGTERM");
+    } catch {
+      // Ignore ESRCH if the process exited between the alive check and signal delivery.
+    }
+    const deadline = Date.now() + gracefulTimeoutMs;
+    while (Date.now() < deadline && isProcessAlive(chrome.pid)) {
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+  }
+  await chrome.kill();
+}
+
+async function readStaleLockPid(singletonLockPath: string): Promise<number | undefined> {
+  try {
+    const target = await readlink(singletonLockPath);
+    const match = /-(\d+)$/.exec(target);
+    if (!match) return undefined;
+    const pid = Number(match[1]);
+    return Number.isInteger(pid) && pid > 0 ? pid : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** 等待 Chrome 释放 SingletonLock，避免紧接着启动 headless Lighthouse 时报 profile 被占用；若持锁进程已退出则清理残留孤儿锁。 */
 export async function waitForProfileLockRelease(profileDirectory: string, timeoutMs = 5000, pollIntervalMs = 25): Promise<void> {
   const lockFiles = ["SingletonLock", "SingletonCookie", "SingletonSocket"].map((name) => join(profileDirectory, name));
+  const singletonLockPath = lockFiles[0]!;
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     if (lockFiles.every((file) => !existsSync(file))) return;
+    const lockPid = await readStaleLockPid(singletonLockPath);
+    if (lockPid !== undefined && !isProcessAlive(lockPid)) {
+      await Promise.all(lockFiles.map((file) => rm(file, { force: true })));
+      return;
+    }
     await new Promise((resolve) => setTimeout(resolve, pollIntervalMs));
   }
   if (lockFiles.some((file) => existsSync(file))) {

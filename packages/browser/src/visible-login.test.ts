@@ -1,4 +1,4 @@
-import { mkdtemp, rm, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -76,6 +76,28 @@ describe("visible login capability and profile lifecycle", () => {
 
       await broker.cleanup(session.sessionId);
       expect(broker.get(session.sessionId)).toBeUndefined();
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("cleans up stale Singleton* symlinks left behind by a dead Chrome PID", async () => {
+    const root = await mkdtemp(join(tmpdir(), "perf-login-stale-"));
+    try {
+      const launcher = new CoreVisibleLoginLauncher({
+        lockReleaseTimeoutMs: 500,
+        launchBrowser: async (req) => {
+          await symlink("localhost-999999", join(req.profileDirectory, "SingletonLock"));
+          await symlink("123456789", join(req.profileDirectory, "SingletonCookie"));
+          await symlink("/tmp/nonexistent-socket", join(req.profileDirectory, "SingletonSocket"));
+          return { kill: async () => {} };
+        }
+      });
+      const broker = new BrowserSessionBroker(root, launcher);
+      const session = await broker.beginVisibleLogin("https://example.com/login");
+      const confirmed = await broker.confirmLogin(session.sessionId);
+      expect(confirmed.status).toBe("READY");
+      await broker.cleanup(session.sessionId);
     } finally {
       await rm(root, { recursive: true, force: true });
     }
