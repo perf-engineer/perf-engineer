@@ -39,7 +39,8 @@ Only work in the phase supplied by Perf Engineer Core. Use host-native repositor
    - `ops-action` (`scope: "live-ops"`): concrete live server/Nginx/CDN actions (`allowedFiles: []`, read-only `referenceFiles`, concrete `requiredChanges`, `curl -I` / header `acceptanceChecks`).
    - `deploy-action` (`scope: "live-deploy"`): build and deployment parity steps (`allowedFiles: []`, concrete `requiredChanges`, hash-parity `acceptanceChecks`).
    - `investigation`: only when evidence is genuinely insufficient to recommend a safe action (`allowedFiles: []`, `requiredChanges: []`).
-3. Write clear, plain-language Chinese titles, `problemSummary`, `requiredChanges`, `acceptanceChecks`, and `stopConditions` so both engineers and coding agents can execute reliably without ambiguity.
+3. Keep each `code-execution` task atomic and tightly scoped to **1 single optimization concern and typically 1–2 files** (at most 3 tightly coupled files), so coding agents can implement, verify, and roll back cleanly without bundling unrelated concerns (e.g., split Vuetify tree-shaking, Vite `manualChunks`, route lazy-loading, and font cleanup into separate focused tasks).
+4. Write clear, plain-language Chinese for `title`, `problemSummary`, `requiredChanges[].action` (concise Chinese verb phrases such as `关闭 Rocket Loader` or `商品卡传入缩略图尺寸`, never English kebab-case slugs), `requiredChanges[].description`, `acceptanceChecks`, `stopConditions`, and `rollbackGuidance`.
 
 Never state that a code change has improved performance. The current diagnostic ends after report and task artifacts are published.
 

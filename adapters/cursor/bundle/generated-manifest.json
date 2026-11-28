@@ -3,6 +3,6 @@
   "protocolVersion": "2.0.0",
   "files": {
     "adapters/cursor/bundle/.cursor/mcp.json": "6b7c6a87131cb6a027e3eaad84140482f87bda0a7eeb7e51e7f741092f3e32b1",
-    "adapters/cursor/bundle/.cursor/rules/perf-engineer.mdc": "510d960e95c1b216aaf36964f7fb61943dfb9095087101ba0bbd97a690dd8cb3"
+    "adapters/cursor/bundle/.cursor/rules/perf-engineer.mdc": "ea8fd81b684ae18aa5985f9d081f8db86e9a0a49394ef22e0f5fe0ea1d8a3342"
   }
 }

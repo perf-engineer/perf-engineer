@@ -224,7 +224,7 @@ live_local_parity: ${parityStatus}
 execution_order: [${executionOrder.join(", ")}]
 \`\`\`
 
-${downgradeReasons.length > 0 ? `> 诊断状态提示（\`${input.diagnosticCompletion}\`）：${downgradeReasons.join("；")}\n` : ""}
+${formatTaskSheetStatusNotice(input, downgradeReasons)}
 ---
 
 ${taskCards}
@@ -320,8 +320,8 @@ function buildDefaultHeadline(metrics: Map<string, MeasurementAggregate["metrics
 function buildDefaultCoreReasons(input: ReportInput): string[] {
   const reasons: string[] = [];
   for (const diag of (input.diagnostics ?? []).slice(0, 3)) {
-    const savings = formatDiagnosticSavings(diag);
-    reasons.push(`**${translateAuditTitle(diag.auditId, diag.title)}**${savings ? `（${savings}）` : ""}`);
+    const impact = MEASURED_COST_AUDIT_IDS.has(diag.auditId) ? formatDiagnosticImpact(diag) : formatDiagnosticSavings(diag);
+    reasons.push(`**${translateAuditTitle(diag.auditId, diag.title)}**${impact ? `（${impact}）` : ""}`);
   }
   if (reasons.length === 0) {
     for (const claim of input.claims.slice(0, 3)) {
@@ -395,13 +395,16 @@ function buildLiveSection(input: ReportInput, liveClaims: SourceClaim[], accepte
   if (lcpIssue?.causalEvidence?.lcp) {
     const lcp = lcpIssue.causalEvidence.lcp;
     const elem = lcp.element?.description || lcp.element?.selector || "未识别";
+    const selectorSuffix = lcp.element?.selector && lcp.element.selector !== elem
+      ? `（选择器 \`${lcp.element.selector}\`）`
+      : "";
     const parts = [
       lcp.serverResponseMs !== undefined ? `服务端响应 ${Math.round(lcp.serverResponseMs)}ms` : null,
       lcp.resourceLoadDelayMs !== undefined ? `资源发现延迟 ${Math.round(lcp.resourceLoadDelayMs)}ms` : null,
       lcp.resourceLoadDurationMs !== undefined ? `资源下载 ${Math.round(lcp.resourceLoadDurationMs)}ms` : null,
       lcp.elementRenderDelayMs !== undefined ? `元素渲染延迟 ${Math.round(lcp.elementRenderDelayMs)}ms` : null
     ].filter(Boolean);
-    blocks.push(`> **首屏最大内容（LCP）拆解**：页面最大元素为 \`${elem}\`${lcp.element?.selector ? `（选择器 \`${lcp.element.selector}\`）` : ""}；阶段耗时：${parts.join(" / ") || "暂无完整拆解"}。`);
+    blocks.push(`> **首屏最大内容（LCP）拆解**：页面最大元素为 \`${elem}\`${selectorSuffix}；阶段耗时：${parts.join(" / ") || "暂无完整拆解"}。`);
   }
 
   // Lighthouse 实测瓶颈清单（给出具体现状与阻塞原因，避免只列文件名和“-”）
@@ -409,7 +412,7 @@ function buildLiveSection(input: ReportInput, liveClaims: SourceClaim[], accepte
   if (diagnostics.length > 0) {
     const diagRows = diagnostics.map((diag) => {
       const statusReason = describeDiagnosticStatus(diag);
-      const savings = formatDiagnosticSavings(diag) || diag.displayValue || "见现状数据";
+      const savings = formatDiagnosticImpact(diag);
       const topTargets = diag.items
         .map((item) => item.url ? shortAssetName(basename(item.url)) : item.label)
         .filter(Boolean)
@@ -417,7 +420,7 @@ function buildLiveSection(input: ReportInput, liveClaims: SourceClaim[], accepte
         .join("、") || "-";
       return `| ${translateAuditTitle(diag.auditId, diag.title)} | ${statusReason} | ${savings} | ${topTargets} |`;
     }).join("\n");
-    blocks.push(`#### 线上浏览器实测瓶颈明细\n\n| 瓶颈项 | 现状与阻塞原因 | 预计可省 | 涉及主要资源 |\n| --- | --- | --- | --- |\n${diagRows}`);
+    blocks.push(`#### 线上浏览器实测瓶颈明细\n\n| 瓶颈项 | 现状与阻塞原因 | 预计可省 / 实测规模 | 涉及主要资源 |\n| --- | --- | --- | --- |\n${diagRows}`);
   }
 
   return blocks.join("\n\n") || "本次线上实测未发现显著超出参考阈值的性能瓶颈。";
@@ -572,14 +575,33 @@ function describeDiagnosticStatus(diag: DiagnosticAuditSummary): string {
       return `${count || "多"} 张图片原图分辨率远高于页面实际展示宽度，白白多传像素`;
     case "uses-optimized-images":
       return `${count || "多"} 张静态图片未充分压缩，存在无损/有损压缩空间`;
-    case "bootup-time":
-      return `脚本解析、编译与执行耗时偏高${durText ? `（累计 ${durText}）` : ""}，直接推迟页面可交互与首屏渲染`;
-    case "third-party-summary":
-      return `第三方服务脚本${durText ? `占用主线程/阻塞约 ${durText}` : "在首屏加载执行"}，与核心业务代码争夺带宽和 CPU`;
-    case "mainthread-work-breakdown":
-      return `首屏主线程累计忙碌${durText ? `约 ${durText}` : ""}，主要消耗在脚本执行与样式布局计算`;
-    case "dom-size":
-      return `${diag.displayValue ? `当前页面共 ${diag.displayValue}` : "页面 DOM 节点数偏高"}，会放大样式匹配与重排耗时`;
+    case "bootup-time": {
+      const bootupMs = diag.numericValue ?? (sumDurationMs > 0 ? sumDurationMs : undefined);
+      return `脚本解析、编译与执行耗时偏高${bootupMs ? `（累计 ${formatMsHuman(bootupMs)}）` : ""}，直接推迟页面可交互与首屏渲染`;
+    }
+    case "third-party-summary": {
+      const totalMainThreadMs = diag.items.reduce((sum, i) => sum + (i.durationMs ?? 0), 0);
+      const sumBlockingMs = diag.items.reduce((sum, i) => sum + (i.blockingTimeMs ?? 0), 0);
+      const blockingMs = diag.numericValue ?? (sumBlockingMs > 0 ? sumBlockingMs : undefined);
+      const mainText = totalMainThreadMs > 0 ? `占用主线程约 ${formatMsHuman(totalMainThreadMs)}` : "";
+      const blockText = blockingMs && blockingMs > 0 ? `阻塞 ${formatMsHuman(blockingMs)}` : "";
+      const detail = mainText && blockText
+        ? `${mainText}（${blockText}）`
+        : mainText || (blockText ? `在首屏加载执行（${blockText}）` : "在首屏加载执行");
+      return `第三方服务脚本${detail}，与核心业务代码争夺带宽和 CPU`;
+    }
+    case "mainthread-work-breakdown": {
+      const mainThreadMs = diag.numericValue ?? (sumDurationMs > 0 ? sumDurationMs : undefined);
+      return `首屏主线程累计忙碌${mainThreadMs ? `约 ${formatMsHuman(mainThreadMs)}` : ""}，主要消耗在脚本执行与样式布局计算`;
+    }
+    case "dom-size": {
+      const nodeCountText = diag.numericValue !== undefined && diag.numericValue > 0
+        ? `当前页面共 ${Math.round(diag.numericValue).toLocaleString("en-US")} 个 DOM 节点`
+        : diag.displayValue
+          ? `当前页面共 ${diag.displayValue}`
+          : "页面 DOM 节点数偏高";
+      return `${nodeCountText}，会放大样式匹配与重排耗时`;
+    }
     case "uses-rel-preconnect":
       return `${count || "多"} 个关键跨域域名未在 <head> 提前建连，首屏请求需额外等待 DNS/TCP/TLS 握手`;
     case "legacy-javascript":
@@ -630,12 +652,80 @@ function translateAuditTitle(auditId: string, fallback: string): string {
   return map[auditId] ?? fallback;
 }
 
+const MEASURED_COST_AUDIT_IDS = new Set([
+  "bootup-time",
+  "third-party-summary",
+  "mainthread-work-breakdown",
+  "dom-size"
+]);
+
+function formatDiagnosticImpact(diag: DiagnosticAuditSummary): string {
+  if (diag.auditId === "bootup-time") {
+    const ms = diag.numericValue ?? diag.wastedMs;
+    return ms !== undefined && ms > 0 ? `脚本执行耗时 ${formatMsHuman(ms)}` : (diag.displayValue || "脚本耗时偏高");
+  }
+  if (diag.auditId === "third-party-summary") {
+    const sumBlockingMs = diag.items.reduce((sum, i) => sum + (i.blockingTimeMs ?? 0), 0);
+    const blockingMs = diag.numericValue ?? (sumBlockingMs > 0 ? sumBlockingMs : undefined) ?? diag.wastedMs;
+    return blockingMs !== undefined && blockingMs > 0
+      ? `主线程阻塞 ${formatMsHuman(blockingMs)}`
+      : (diag.displayValue || "第三方占用主线程");
+  }
+  if (diag.auditId === "mainthread-work-breakdown") {
+    const ms = diag.numericValue ?? diag.wastedMs;
+    return ms !== undefined && ms > 0 ? `主线程总耗时 ${formatMsHuman(ms)}` : (diag.displayValue || "主线程耗时偏高");
+  }
+  if (diag.auditId === "dom-size") {
+    if (diag.numericValue !== undefined && diag.numericValue > 0) {
+      return `${Math.round(diag.numericValue).toLocaleString("en-US")} 个节点`;
+    }
+    return diag.displayValue || "节点数偏高";
+  }
+
+  const savings = formatDiagnosticSavings(diag);
+  if (savings) return savings;
+  if (diag.auditId === "render-blocking-insight" || diag.auditId === "render-blocking-resources") {
+    return "解析阻塞（未单独量化耗时）";
+  }
+  return diag.displayValue || "超出阈值（见现状）";
+}
+
 function formatDiagnosticSavings(diag: DiagnosticAuditSummary): string {
+  if (MEASURED_COST_AUDIT_IDS.has(diag.auditId)) return "";
   const parts: string[] = [];
   if (diag.wastedBytes !== undefined && diag.wastedBytes > 0) parts.push(`可省体积 ${Math.round(diag.wastedBytes / 1024)} KB`);
   const ms = diag.wastedMs ?? (diag.items.reduce((sum, i) => sum + (i.wastedMs ?? 0), 0) || undefined);
   if (ms !== undefined && ms > 0) parts.push(`可省耗时 ${formatMsHuman(ms)}`);
   return parts.join(" / ");
+}
+
+function formatTaskSheetStatusNotice(input: ReportInput, downgradeReasons: string[]): string {
+  if (downgradeReasons.length === 0) return "";
+  if (input.sourceAnalysis?.versionParity?.status === "mismatch") {
+    return "> 诊断状态说明：线上运行版本与本地代码仓库存在差异，已将「线上运维 / 线上发版」任务与「本地代码」任务拆分；请严格按顺序先完成线上核对/运维项，切勿将本地仓库直接覆盖上线。\n";
+  }
+  const replacements: Array<[string, string]> = [
+    ["Source analysis found unresolved evidence conflict", "线上与本地证据存在冲突"],
+    ["No accepted execution task covers this issue", "暂无通过门禁的可执行任务覆盖"],
+    ["Missing source-analysis disposition", "缺少源码归因结论"],
+    ["Source-analysis outcome is unknown", "源码归因尚不明确"],
+    ["Source-analysis outcome is", "源码归因状态为"],
+    ["investigation-required", "需进一步核实"],
+    ["incomplete-evidence", "证据待补齐"],
+    ["issue_lcpMs", "LCP"],
+    ["issue_speedIndexMs", "Speed Index"],
+    ["issue_tbtMs", "TBT"],
+    ["issue_fcpMs", "FCP"],
+    ["issue_cls", "CLS"]
+  ];
+  const localizedReasons = downgradeReasons.map((reason) => {
+    let text = reason;
+    for (const [pattern, replacement] of replacements) {
+      text = text.replaceAll(pattern, replacement);
+    }
+    return text;
+  });
+  return `> 诊断状态说明：${localizedReasons.join("；")}\n`;
 }
 
 function formatSeconds(ms: number): string {

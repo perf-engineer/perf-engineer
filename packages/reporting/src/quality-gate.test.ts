@@ -92,4 +92,75 @@ describe("report quality gate", () => {
     input.runMode = "fixture";
     expect(evaluateReportQuality(input).accepted).toBe(false);
   });
+
+  it("distinguishes measured diagnostic costs from savings, deduplicates LCP selector, and localizes mismatch task notice", () => {
+    const input = reportInput();
+    input.diagnosticCompletion = "investigation-only-complete";
+    input.sourceAnalysis!.versionParity = { status: "mismatch", summary: "live theme differs from local base template" };
+    input.issues[0]!.causalEvidence!.lcp!.element = { selector: "img.hero", nodeType: "element" };
+    input.diagnostics = [
+      {
+        auditId: "render-blocking-insight",
+        title: "Render blocking requests",
+        score: 0,
+        items: [{ url: "https://example.com/rocket-loader.min.js", totalBytes: 4096 }]
+      },
+      {
+        auditId: "bootup-time",
+        title: "Reduce JavaScript execution time",
+        score: 0.2,
+        numericValue: 1600,
+        wastedMs: 1600,
+        items: [{ url: "https://example.com/shop.js", durationMs: 4120 }]
+      },
+      {
+        auditId: "third-party-summary",
+        title: "Minimize third-party usage",
+        score: 0,
+        numericValue: 440,
+        wastedMs: 440,
+        items: [{ label: "Stripe", durationMs: 1800, blockingTimeMs: 440 }]
+      },
+      {
+        auditId: "mainthread-work-breakdown",
+        title: "Minimize main-thread work",
+        score: 0.1,
+        numericValue: 4300,
+        wastedMs: 4300,
+        items: [{ label: "Script Evaluation", durationMs: 4300 }]
+      },
+      {
+        auditId: "dom-size",
+        title: "Avoid an excessive DOM size",
+        score: 0.3,
+        numericValue: 6015,
+        displayValue: "6,015 elements",
+        items: [{ label: "Total DOM Elements" }]
+      }
+    ];
+    input.completionDowngradeReasons = [
+      "issue_lcpMs: investigation-required (Source analysis found unresolved evidence conflict)"
+    ];
+
+    const compiled = compileArtifacts(input);
+
+    expect(compiled.report).toContain("| 瓶颈项 | 现状与阻塞原因 | 预计可省 / 实测规模 | 涉及主要资源 |");
+    expect(compiled.report).toContain("解析阻塞（未单独量化耗时）");
+    expect(compiled.report).not.toContain("见现状数据");
+    expect(compiled.report).toContain("脚本执行耗时 1.60 秒");
+    expect(compiled.report).not.toContain("可省耗时 1.60 秒");
+    expect(compiled.report).toContain("主线程阻塞 440 毫秒");
+    expect(compiled.report).not.toContain("可省耗时 440 毫秒");
+    expect(compiled.report).toContain("主线程总耗时 4.30 秒");
+    expect(compiled.report).not.toContain("可省耗时 4.30 秒");
+    expect(compiled.report).toContain("6,015 个节点");
+    expect(compiled.report).toContain("6,015 个 DOM 节点");
+    expect(compiled.report).not.toContain("6,015 elements");
+    expect(compiled.report).toContain("页面最大元素为 `img.hero`；");
+    expect(compiled.report).not.toContain("（选择器 `img.hero`）");
+    expect(compiled.report).toContain("Downgrade reasons: issue_lcpMs: investigation-required (Source analysis found unresolved evidence conflict)");
+
+    expect(compiled.taskSheet).toContain("诊断状态说明：线上运行版本与本地代码仓库存在差异");
+    expect(compiled.taskSheet).not.toContain("Source analysis found unresolved evidence conflict");
+  });
 });
