@@ -31,6 +31,7 @@
   ],
   "scripts": {
     "build": "tsc --build tsconfig.build.json",
+    "build:web": "node scripts/build-web-package.mjs",
     "check": "tsc --build tsconfig.json --pretty false",
     "generate:plugins": "node scripts/generate-host-plugins.mjs",
     "check:plugins": "node scripts/generate-host-plugins.mjs --check",

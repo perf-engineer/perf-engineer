@@ -1,0 +1,49 @@
+{
+  "name": "@perf-engineer/web",
+  "version": "0.1.0",
+  "license": "MIT",
+  "type": "module",
+  "description": "Strictly read-only web performance diagnosis and task planning MCP server & installer for AI coding hosts.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/perf-engineer/perf-engineer.git",
+    "directory": "packages/web"
+  },
+  "homepage": "https://github.com/perf-engineer/perf-engineer#readme",
+  "bugs": {
+    "url": "https://github.com/perf-engineer/perf-engineer/issues"
+  },
+  "keywords": [
+    "web-performance",
+    "lighthouse",
+    "core-web-vitals",
+    "mcp",
+    "ai-agent",
+    "diagnostics"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "bin": {
+    "perf-engineer-web": "./dist/cli.js"
+  },
+  "files": [
+    "dist/",
+    "playbooks/",
+    "templates/",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "node ../../scripts/build-web-package.mjs",
+    "prepublishOnly": "node ../../scripts/build-web-package.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.1",
+    "chrome-launcher": "^1.1.2",
+    "lighthouse": "^12.6.0"
+  }
+}

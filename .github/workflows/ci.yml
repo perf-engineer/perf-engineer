@@ -31,5 +31,8 @@ jobs:
       - name: Verify host plugin bundles are in sync
         run: npm run check:plugins
 
+      - name: Build @perf-engineer/web package
+        run: npm run build:web
+
       - name: Run unit and integration tests
         run: npm test

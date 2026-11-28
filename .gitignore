@@ -6,3 +6,8 @@ coverage/
 .DS_Store
 .agents/
 openspec/
+packages/web/playbooks/
+packages/web/templates/
+packages/web/README.md
+packages/web/LICENSE
+*.tgz
