@@ -6,7 +6,7 @@
   "description": "Strictly read-only web performance diagnosis and task planning MCP server & installer for AI coding hosts.",
   "repository": {
     "type": "git",
-    "url": "https://github.com/perf-engineer/perf-engineer.git",
+    "url": "git+https://github.com/perf-engineer/perf-engineer.git",
     "directory": "packages/web"
   },
   "homepage": "https://github.com/perf-engineer/perf-engineer#readme",
@@ -28,7 +28,7 @@
     "node": ">=22.13.0"
   },
   "bin": {
-    "perf-engineer-web": "./dist/cli.js"
+    "perf-engineer-web": "dist/cli.js"
   },
   "files": [
     "dist/",
