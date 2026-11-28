@@ -1,0 +1,8 @@
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+.perf-engineer/
+.DS_Store
+.agents/
+openspec/

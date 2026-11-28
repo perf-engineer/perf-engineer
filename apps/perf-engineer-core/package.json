@@ -1,0 +1,22 @@
+{
+  "name": "@perf-engineer/core-app",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "perf-engineer-core": "./dist/cli.js"
+  },
+  "dependencies": {
+    "@perf-engineer/attribution": "file:../../packages/attribution",
+    "@perf-engineer/browser": "file:../../packages/browser",
+    "@perf-engineer/contracts": "file:../../packages/contracts",
+    "@perf-engineer/core": "file:../../packages/core",
+    "@perf-engineer/evidence": "file:../../packages/evidence",
+    "@perf-engineer/guidance": "file:../../packages/guidance",
+    "@perf-engineer/planning": "file:../../packages/planning",
+    "@perf-engineer/reporting": "file:../../packages/reporting",
+    "@perf-engineer/run-store": "file:../../packages/run-store"
+  }
+}

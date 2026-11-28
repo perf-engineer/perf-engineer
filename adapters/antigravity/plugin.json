@@ -1,0 +1,11 @@
+{
+  "name": "perf-engineer",
+  "displayName": "Perf Engineer",
+  "description": "Evidence-gated web performance diagnosis: collect real Lighthouse evidence via MCP, map bottlenecks to source code read-only, and compile verifiable report.md and perf-tasks.md.",
+  "version": "2.0.0",
+  "suggestedPrompts": [
+    "Diagnose performance for https://example.com using local repo /path/to/repo (login not required)",
+    "Run an authenticated performance diagnosis with visible login and produce report.md and perf-tasks.md",
+    "Compare a retest run against baseline run_xxx to check whether Core Web Vitals improved"
+  ]
+}

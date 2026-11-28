@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "perf-engineer/task-planning-result/1.0.0",
+  "type": "object",
+  "required": [
+    "tasks"
+  ],
+  "properties": {
+    "tasks": {
+      "type": "array",
+      "items": { "$ref": "task-proposal.schema.json" }
+    }
+  },
+  "additionalProperties": false
+}

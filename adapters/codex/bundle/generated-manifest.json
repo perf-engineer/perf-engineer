@@ -1,0 +1,9 @@
+{
+  "agentDefinitionVersion": "2.0.0",
+  "protocolVersion": "2.0.0",
+  "files": {
+    "adapters/codex/bundle/mcp-config.json": "4267bc4d7f7d241a182a63d1aac7e6a7daa8ef7443bee8f9eed8e5e197967e78",
+    "adapters/codex/bundle/AGENTS.md": "99dd03c27028a54002b8c9effe2568d1239cb1142497ec82adc52449569530fd",
+    "adapters/codex/bundle/skills/perf-diagnose/SKILL.md": "1ef941f835f0de6f57e3ae0d98e691a77a7d27db2307415b215d70d899f0c9f6"
+  }
+}

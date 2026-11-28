@@ -1,0 +1,15 @@
+{
+  "agentDefinitionVersion": "2.0.0",
+  "protocolVersion": "2.0.0",
+  "files": {
+    "adapters/antigravity/plugin.json": "2c620a70bed04b920e08807ef3802fa0402692c2215442e8aa2fc729ce3a54d3",
+    "adapters/antigravity/mcp_config.json": "14016f5b6df532789a1b97a37bc242cbfe7c035260788828449618f54301a859",
+    "adapters/antigravity/bin/perf-engineer-mcp.mjs": "d347c5ca90d421ae2579dca318ce9f3a5dac69435a27087a98500bfd33b8c35e",
+    "adapters/antigravity/agents/perf-engineer.md": "9f4e93a7caf4ac2d4e70b31bebce5fedd5190f6f89d4dfbd82f7b045e1fb575c",
+    "adapters/antigravity/skills/perf-diagnose/SKILL.md": "565e6d83c735770e08cbb17e2cd8f58c4b7a32a34893c00756b41fc0255f8b0d",
+    "adapters/antigravity/rules/AGENTS.md": "0635ab916147ea34db4f2b0c5ed633976b7ef7519f6d0d441d124eefceb6f93c",
+    "adapters/antigravity/hooks.json": "0458e2e57335feee94f2cc1fdcd01a495b8eca276679fb5d656e71b97a122a89",
+    "adapters/antigravity/hooks/readonly-guard.mjs": "9e98515ddc39f6b5492eff4c8f8a3088e1ab48974d937bd68718a8de8f21860b",
+    "adapters/antigravity/README.md": "c0513b4e5c15af5434e2523a0ce2dca4da86dc6e2c7e76ae5d41d05413935d91"
+  }
+}

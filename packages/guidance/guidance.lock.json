@@ -1,0 +1,17 @@
+{
+  "provider": "addyosmani/web-quality-skills",
+  "repository": "https://github.com/addyosmani/web-quality-skills.git",
+  "revision": "afa8da942115f2961fdbfa80807ea0b232ff6c00",
+  "skills": [
+    {
+      "name": "performance",
+      "path": "skills/performance/SKILL.md",
+      "sha256": "b0c220185d88c61f7770eb127d8facf86c86d2dd1fd82b86e15a4965a0137265"
+    },
+    {
+      "name": "core-web-vitals",
+      "path": "skills/core-web-vitals/SKILL.md",
+      "sha256": "731aa78c0347e8b3e191b75962175bee058ce73817278e610ac0fe546e685914"
+    }
+  ]
+}

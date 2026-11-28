@@ -1,0 +1,14 @@
+{
+  "name": "@perf-engineer/browser",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "dependencies": {
+    "@perf-engineer/contracts": "file:../contracts",
+    "@perf-engineer/core": "file:../core",
+    "chrome-launcher": "^1.1.2",
+    "lighthouse": "^12.6.0"
+  }
+}

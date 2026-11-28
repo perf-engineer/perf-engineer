@@ -1,0 +1,12 @@
+{
+  "name": "@perf-engineer/planning",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "dependencies": {
+    "@perf-engineer/attribution": "file:../attribution",
+    "@perf-engineer/contracts": "file:../contracts"
+  }
+}

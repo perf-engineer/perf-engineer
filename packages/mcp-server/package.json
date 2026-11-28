@@ -1,0 +1,17 @@
+{
+  "name": "@perf-engineer/mcp-server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "perf-engineer-mcp": "./dist/cli.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.1",
+    "@perf-engineer/contracts": "file:../contracts",
+    "@perf-engineer/core-app": "file:../../apps/perf-engineer-core",
+    "@perf-engineer/guidance": "file:../guidance"
+  }
+}

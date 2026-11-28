@@ -1,0 +1,8 @@
+{
+  "agentDefinitionVersion": "2.0.0",
+  "protocolVersion": "2.0.0",
+  "files": {
+    "adapters/vscode/bundle/mcp.json": "3a8bb42031f03e64efbc259022c3b3b1f70bd977e7b8419062e3a9f55b34df21",
+    "adapters/vscode/bundle/README.md": "8e6f8f704e397dfa9f14743becf9123d1b86f7cfba34ab9eb31648006443f449"
+  }
+}

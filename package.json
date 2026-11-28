@@ -1,0 +1,46 @@
+{
+  "name": "perf-engineer",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Evidence-gated, strictly read-only web performance diagnosis and task planning for MCP-compatible coding agent hosts.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/perf-engineer/perf-engineer.git"
+  },
+  "homepage": "https://github.com/perf-engineer/perf-engineer#readme",
+  "bugs": {
+    "url": "https://github.com/perf-engineer/perf-engineer/issues"
+  },
+  "keywords": [
+    "web-performance",
+    "lighthouse",
+    "core-web-vitals",
+    "mcp",
+    "ai-agent",
+    "diagnostics"
+  ],
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "workspaces": [
+    "packages/*",
+    "adapters/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build": "tsc --build tsconfig.build.json",
+    "check": "tsc --build tsconfig.json --pretty false",
+    "generate:plugins": "node scripts/generate-host-plugins.mjs",
+    "check:plugins": "node scripts/generate-host-plugins.mjs --check",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "clean": "tsc --build --clean"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.3",
+    "typescript": "^5.8.3",
+    "vitest": "^3.1.2"
+  }
+}

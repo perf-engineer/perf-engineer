@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "core": {
+      "command": "node",
+      "args": [
+        "./bin/perf-engineer-mcp.mjs"
+      ],
+      "env": {
+        "PERF_ENGINEER_HOST_CAPABILITIES": "{\"hostName\":\"antigravity\",\"preToolUseHook\":true,\"readOnlyRules\":true}"
+      }
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "files": [],
+  "references": [
+    { "path": "./packages/contracts" },
+    { "path": "./packages/core" },
+    { "path": "./packages/run-store" },
+    { "path": "./packages/evidence" },
+    { "path": "./packages/browser" },
+    { "path": "./packages/guidance" },
+    { "path": "./packages/attribution" },
+    { "path": "./packages/planning" },
+    { "path": "./packages/reporting" },
+    { "path": "./packages/adapter-sdk" },
+    { "path": "./apps/perf-engineer-core" },
+    { "path": "./packages/mcp-server" },
+    { "path": "./adapters/codex" },
+    { "path": "./adapters/cursor" },
+    { "path": "./adapters/vscode" }
+  ]
+}

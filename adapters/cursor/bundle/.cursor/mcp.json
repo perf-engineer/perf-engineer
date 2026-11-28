@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "perf-engineer": {
+      "command": "node",
+      "args": [
+        "packages/mcp-server/dist/cli.js"
+      ],
+      "env": {
+        "PERF_ENGINEER_HOST_CAPABILITIES": "{\"hostName\":\"cursor\",\"preToolUseHook\":false,\"readOnlyRules\":true}"
+      }
+    }
+  }
+}

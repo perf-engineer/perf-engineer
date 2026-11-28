@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "perf-engineer/source-claim/1.0.0",
+  "type": "object",
+  "required": [
+    "claimId",
+    "issueId",
+    "statement",
+    "sourceRole",
+    "whyThisFile",
+    "runtimeUrls",
+    "initiatorChain",
+    "buildOutputMapping",
+    "searchedAlternatives",
+    "confidence",
+    "locations",
+    "runtimeEvidenceIds",
+    "mappingEvidence",
+    "counterEvidence",
+    "alternatives",
+    "unknowns",
+    "preserveBehaviors",
+    "suggestedChecks"
+  ],
+  "properties": {
+    "claimId": { "type": "string", "pattern": "^clm_" },
+    "issueId": { "type": "string" },
+    "statement": { "type": "string", "minLength": 1 },
+    "sourceRole": {
+      "enum": ["entry", "route", "component", "style", "asset", "build-config", "deploy-config", "server-config", "unknown"]
+    },
+    "whyThisFile": { "type": "string", "minLength": 1 },
+    "runtimeUrls": { "type": "array", "items": { "type": "string" } },
+    "initiatorChain": { "type": "array", "items": { "type": "string" } },
+    "buildOutputMapping": { "type": "array", "items": { "type": "string" } },
+    "searchedAlternatives": { "type": "array", "minItems": 1 },
+    "confidence": { "enum": ["low", "medium", "high"] },
+    "locations": { "type": "array", "minItems": 1 },
+    "runtimeEvidenceIds": { "type": "array", "minItems": 1 },
+    "mappingEvidence": { "type": "array", "minItems": 1 },
+    "causalEvidence": { "type": "array" },
+    "deploymentConfigStatus": { "enum": ["candidate-config", "active-config", "conflicting-config"] },
+    "deployedArtifactStatus": { "enum": ["proven-live-match", "mismatch", "unknown"] },
+    "counterEvidence": { "type": "array" },
+    "alternatives": { "type": "array" },
+    "unknowns": { "type": "array" },
+    "preserveBehaviors": { "type": "array" },
+    "suggestedChecks": { "type": "array" }
+  },
+  "additionalProperties": false
+}

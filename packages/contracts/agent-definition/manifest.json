@@ -1,0 +1,22 @@
+{
+  "definitionVersion": "2.0.0",
+  "protocolRange": {
+    "minimum": "2.0.0",
+    "maximum": "2.0.0"
+  },
+  "requiredCapabilities": [
+    "agentExecution",
+    "agentPhaseExecution",
+    "toolInvocation",
+    "structuredResults",
+    "controlledSourceRead"
+  ],
+  "phases": [
+    "source-analysis",
+    "task-planning"
+  ],
+  "outputSchemas": [
+    "schemas/source-analysis-result.schema.json",
+    "schemas/task-planning-result.schema.json"
+  ]
+}

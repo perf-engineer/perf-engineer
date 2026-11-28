@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "perf-engineer/source-analysis-result/1.0.0",
+  "type": "object",
+  "required": [
+    "coverage",
+    "issueAnalyses",
+    "claims",
+    "unknowns"
+  ],
+  "properties": {
+    "coverage": {
+      "type": "object",
+      "required": [
+        "repositoryRoot",
+        "projectTypeCandidates",
+        "packageFiles",
+        "buildConfigFiles",
+        "entryFiles",
+        "routeOrPageFiles",
+        "assetDirectories",
+        "styleFiles",
+        "deploymentConfigFiles",
+        "searchedPatterns",
+        "searchedButRejected",
+        "limitations"
+      ],
+      "properties": {
+        "repositoryRoot": { "type": "string" },
+        "projectTypeCandidates": { "type": "array" },
+        "packageFiles": { "type": "array" },
+        "buildConfigFiles": { "type": "array" },
+        "entryFiles": { "type": "array" },
+        "routeOrPageFiles": { "type": "array" },
+        "assetDirectories": { "type": "array" },
+        "styleFiles": { "type": "array" },
+        "deploymentConfigFiles": { "type": "array" },
+        "searchedPatterns": { "type": "array" },
+        "searchedButRejected": { "type": "array" },
+        "limitations": { "type": "array" }
+      },
+      "additionalProperties": false
+    },
+    "issueAnalyses": { "type": "array" },
+    "claims": {
+      "type": "array",
+      "items": { "$ref": "source-claim.schema.json" }
+    },
+    "unknowns": { "type": "array" }
+  },
+  "additionalProperties": false
+}
