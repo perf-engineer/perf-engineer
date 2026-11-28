@@ -1,5 +1,7 @@
 # Perf Engineer
 
+**简体中文** | [English](https://github.com/perf-engineer/perf-engineer/blob/main/README.en.md)
+
 [![npm version](https://img.shields.io/npm/v/@perf-engineer/web)](https://www.npmjs.com/package/@perf-engineer/web)
 [![CI](https://github.com/perf-engineer/perf-engineer/actions/workflows/ci.yml/badge.svg)](https://github.com/perf-engineer/perf-engineer/actions/workflows/ci.yml)
 [![Node.js](https://img.shields.io/badge/node-%3E%3D22.13.0-brightgreen)](#环境要求)
@@ -203,8 +205,7 @@ npm test
 
 ## 相关文档与许可证
 
-- [中文产品需求与架构设计](docs/PRODUCT_REQUIREMENTS.zh-CN.md)
-- [Product Requirements (English)](docs/PRODUCT_REQUIREMENTS.md)
+- [项目架构](docs/ARCHITECTURE.md)
 - [贡献指南](CONTRIBUTING.md)
 - [安全策略](SECURITY.md)
 - 基于 [MIT License](LICENSE) 开源
