@@ -107,18 +107,21 @@ function looksLikeBroadComponentSplit(task: TaskProposal): boolean {
     ...task.currentCodeFacts,
     ...task.requiredChanges.map((change) => `${change.action} ${change.description}`)
   ].join(" ").toLowerCase();
-  const broadSplit = /split|lazy|code[-\s]?split|component/.test(text) && /large|big|route|landing|first[-\s]?route/.test(text);
-  const causal = /render delay|main[-\s]?thread|css[-\s]?blocking|hydration/.test(text);
-  return broadSplit && !causal;
+  const broadSplitEn = /split|lazy|code[-\s]?split|component/.test(text) && /large|big|route|landing|first[-\s]?route/.test(text);
+  const broadSplitZh = /(拆分|重构|懒加载).{0,8}(整页|大组件|首页组件|页面组件)/.test(text) && !/(弹窗|抽屉|tab|首屏外|非首屏|路由级|第三方)/.test(text);
+  const causal = /render delay|main[-\s]?thread|css[-\s]?blocking|hydration|渲染延迟|主线程|长任务|阻塞渲染|水合/.test(text);
+  return (broadSplitEn || broadSplitZh) && !causal;
 }
 
-/** 不同代码修改任务碰同一文件时需要显式拆依赖或标冲突。 */
+/** 不同代码修改任务碰同一文件时需要显式声明先后依赖，否则判定范围冲突。 */
 function findConflicts(task: TaskProposal, existing: TaskProposal[]): string[] {
   const currentFiles = new Set(task.allowedFiles.map((file) => file.path));
   const isCode = task.kind === "execution" || task.kind === "code-execution";
   return existing.flatMap((other) => {
     const otherIsCode = other.kind === "execution" || other.kind === "code-execution";
     if (task.conflicts.includes(other.taskId) || other.conflicts.includes(task.taskId)) return [`Task explicitly conflicts with ${other.taskId}`];
+    const hasExplicitOrder = task.dependencies.includes(other.taskId) || other.dependencies.includes(task.taskId);
+    if (hasExplicitOrder) return [];
     const overlap = other.allowedFiles.find((file) => currentFiles.has(file.path));
     return overlap && isCode && otherIsCode ? [`Task overlaps execution scope with ${other.taskId}: ${overlap.path}`] : [];
   });

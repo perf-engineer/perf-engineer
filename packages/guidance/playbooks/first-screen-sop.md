@@ -19,9 +19,10 @@
   - 是否因 `.browserslistrc` 过于宽泛或全量 `transpileDependencies: true` 导致打入大量 `core-js-pure` 等旧版 polyfill？
   - 是否存在重复功能库（例如同时引入 `normalize.css` + `reset.css`、或两套日期/图标库）？
 
-### 1.2 `vendors` 膨胀与 `splitChunks` 精细拆包
+### 1.2 `vendors` 膨胀、路由级懒加载与 `splitChunks` 精细拆包
 - **运行时依据**：对比公共 `vendors` 包大小与首屏实际使用的字节占比。
-- **源码排查**：检查构建配置（`vue.config.js` / `webpack.config.*` / `vite.config.*`）的 `splitChunks` / `manualChunks`：
+- **源码排查**：检查路由表与构建配置（`vue.config.js` / `webpack.config.*` / `vite.config.*`）的 `splitChunks` / `manualChunks`：
+  - SPA 路由表是否同步静态 `import` 了大量非首屏页面组件？应将非首屏路由改为动态 `() => import(...)` 按需加载。
   - 是否把仅局部页面或非首屏用到的重型依赖（如 `lottie-web`、`swiper`、图表库、富文本、地图、二维码等）塞进了全站共享的 `vendors.js`？
   - 建议将重型局部依赖单独拆包并配合动态 `import()` 按需加载，让每个页面只加载自己真正需要的包。
 
@@ -46,9 +47,12 @@
 
 ## 3. 图片全链路优化
 
-### 3.1 首屏外大图与轮播非首帧未懒加载
-- **运行时依据**：调用 `perf_get_evidence("image-audit")`，查看 `offscreen-images` 与首屏图片并发请求数量/体积。
-- **源码排查**：检查首屏下方区块的 `<img>`、背景图及轮播图组件，确认是否开启了 `loading="lazy"` 或视口懒加载，避免非首屏图片与关键 JS/CSS 抢占并发连接。
+### 3.1 LCP 主图优先发现、首屏外懒加载与固定宽高防 CLS
+- **运行时依据**：调用 `perf_get_evidence("image-audit")` 与 `perf_get_evidence("lcp-breakdown")`，查看 `lcp-discovery-insight`、`offscreen-images`、`unsized-images` 与首屏图片并发请求数量/体积。
+- **源码排查**：
+  - **LCP 主图反向检查**：严禁给首屏 LCP 主图添加 `loading="lazy"`；优先以原生 `<img>`（而非 JS 注入或 CSS `background-image`）输出并设置 `fetchpriority="high"`，让浏览器预加载扫描器尽早发现。
+  - **首屏外懒加载**：检查首屏下方区块的 `<img>`、背景图及轮播非首帧，开启 `loading="lazy"` 或视口懒加载，避免与关键 JS/CSS 抢占并发连接。
+  - **固定尺寸防 CLS**：检查首屏及 Banner 图片是否声明了显式 `width`/`height` 或稳定 `aspect-ratio`，避免图片加载前后挤压布局。
 
 ### 3.2 CDN 图片未转 WebP 与未按展示尺寸裁剪
 - **运行时依据**：在 `image-audit` 中检查 `modern-image-formats`（是否仍是 PNG/JPG 而非 WebP/AVIF）和 `uses-responsive-images`（原图尺寸是否远大于实际渲染宽度）。
@@ -77,9 +81,12 @@
 - **运行时依据**：在 `script-and-third-party` 中检查 `third-party-summary` 与 `bootup-time`，识别统计、埋点、错误监控、APM、客服、广告等非核心业务脚本是否在首屏加载并占用主线程。
 - **源码排查**：检查入口 HTML 与 `main.js`/`App`，确认这类非核心 SDK 是否同步引入或首屏立即初始化；建议推迟到 `window.onload`（或 `requestIdleCallback`）之后动态加载与上报。
 
-### 4.4 首屏元素人为延迟展示与高开销视觉特效
-- **运行时依据**：查看 `lcp-breakdown` 的 `elementRenderDelayMs` 与 `mainthread-work-breakdown` 的 `Style & Layout` / `Rendering` 耗时。
-- **源码排查**：检查首屏主视觉区域（Hero / LCP 元素）是否存在初始 `opacity: 0` + 延迟入场动画拖慢首帧可见性，或存在大面积 `filter: blur(...)` / `backdrop-filter` / 常驻无限粒子动画导致持续重绘。
+### 4.4 首屏元素延迟展示、字体阻塞、高开销特效与 SSR 数据膨胀
+- **运行时依据**：查看 `lcp-breakdown` 的 `elementRenderDelayMs`、`font-display-insight`、`forced-reflow-insight` 与 `mainthread-work-breakdown` 的 `Style & Layout` / `Rendering` 耗时。
+- **源码排查**：
+  - 检查首屏主视觉区域（Hero / LCP 元素）是否存在初始 `opacity: 0` + 延迟入场动画拖慢首帧可见性，或存在大面积 `filter: blur(...)` / `backdrop-filter` / 常驻无限粒子动画导致持续重绘。
+  - 检查自定义 Web 字体是否配置 `font-display: swap` / `optional`，中文字体是否过大未做子集化或 WOFF2 压缩。
+  - 若为 SSR/SSG 项目（Next.js / Nuxt 等），检查注入 HTML 的初始序列化数据（如 `__NEXT_DATA__` / `__INITIAL_STATE__`）是否携带了大量首屏不需要的冗余字段，拖慢 HTML 下载与客户端 Hydration。
 
 ### 4.5 纯静态展示页过度框架化（架构级参考建议）
 - 若页面属于纯文案/规则说明等几乎无交互的静态页，但首屏却承载了沉重的 SPA 框架运行时，可在报告中作为**架构建议**提出静态 HTML 化或预渲染选项（不强行发高风险重构任务）。

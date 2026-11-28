@@ -94,7 +94,12 @@ function compileReport(input: ReportInput, acceptedTasks: TaskProposal[]): strin
   const dateLabel = input.createdAt.slice(0, 10);
   const sampleDesc = input.aggregate.stabilityVerified
     ? `实测 ${input.aggregate.sampleCount} 次取中位数`
-    : `单次测量（${input.aggregate.sampleCount} 次，稳定性未验证）`;
+    : input.aggregate.sampleCount >= 3
+      ? `实测 ${input.aggregate.sampleCount} 次取中位数（样本波动较大，稳定性未验证）`
+      : `单次/少量测量（${input.aggregate.sampleCount} 次，稳定性未验证）`;
+  const varianceLine = input.aggregate.highVarianceMetrics?.length
+    ? `\n- **波动提醒**：⚠️ 多次采样存在较大波动（${input.aggregate.highVarianceMetrics.map((m) => `${m.metric} 区间 ${formatMetricValue(m.metric, m.min)}–${formatMetricValue(m.metric, m.max)}`).join("、")}），复测时建议保持相同网络环境并关注区间变化。`
+    : "";
 
   const parityLine = parity?.status === "mismatch"
     ? `- **版本提醒**：⚠️ **线上运行版本与本地代码仓库不一致**（${parity.summary}）。下面把“线上问题”和“本地代码问题”分开列出。`
@@ -144,7 +149,7 @@ function compileReport(input: ReportInput, acceptedTasks: TaskProposal[]): strin
 
 - **测试地址**：\`${input.scenario.requestedUrl}\`
 - **对应代码仓库**：\`${repoPath}\`
-- **测试条件**：${deviceLabel}模拟 ${input.scenario.network.id} 网络，${sampleDesc}（${dateLabel}）
+- **测试条件**：${deviceLabel}模拟 ${input.scenario.network.id} 网络，${sampleDesc}（${dateLabel}）${varianceLine}
 ${parityLine}
 
 ---
@@ -553,6 +558,25 @@ function describeDiagnosticStatus(diag: DiagnosticAuditSummary): string {
   const durText = sumDurationMs > 0 ? formatMsHuman(sumDurationMs) : (diag.numericValue ? formatMsHuman(diag.numericValue) : "");
 
   switch (diag.auditId) {
+    case "server-response-time":
+      return `主文档服务端首字节响应（TTFB）偏慢${diag.numericValue ? `（约 ${formatMsHuman(diag.numericValue)}）` : ""}，直接推迟所有后续资源发现与绘制`;
+    case "redirects":
+      return `入口页面存在多次 HTTP 重定向，白白增加额外网络往返耗时`;
+    case "lcp-discovery-insight":
+    case "prioritize-lcp-image":
+      return `LCP 主图未被浏览器尽早发现或缺少高优先级声明（如 fetchpriority="high"），或误用了懒加载`;
+    case "network-dependency-tree-insight":
+    case "critical-request-chains":
+      return `关键首屏资源存在较深的串行请求依赖链，拉长了首屏整体加载时间`;
+    case "font-display-insight":
+    case "font-display":
+      return `自定义 Web 字体加载期间可能阻塞文字渲染（FOIT），建议配置 font-display: swap/optional`;
+    case "image-delivery-insight":
+      return `${count || "多"} 张图片存在格式、压缩或分辨率冗余${totalKbText ? `（当前体积 ${totalKbText}）` : ""}，可显著减少图片传输体积`;
+    case "unsized-images":
+      return `${count || "多"} 张图片缺少显式 width/height 或稳定宽高比，加载完成前后易触发布局偏移（CLS）`;
+    case "forced-reflow-insight":
+      return `脚本在首屏执行期间触发了强制同步布局（Forced Reflow），增加主线程样式与排版开销`;
     case "render-blocking-insight":
     case "render-blocking-resources":
       return `首屏渲染前同步加载 ${count || "多"} 个资源${totalKbText ? `（总体积 ${totalKbText}）` : ""}${durText ? `，阻塞耗时约 ${durText}` : ""}，浏览器必须等它们下载执行完才开始绘制`;
@@ -628,6 +652,17 @@ function shortAssetName(name: string): string {
 
 function translateAuditTitle(auditId: string, fallback: string): string {
   const map: Record<string, string> = {
+    "server-response-time": "服务端首字节响应（TTFB）偏慢",
+    "redirects": "入口存在多余重定向跳转",
+    "lcp-discovery-insight": "LCP 主图发现过晚或缺少高优先级加载",
+    "prioritize-lcp-image": "LCP 主图发现过晚或缺少高优先级加载",
+    "network-dependency-tree-insight": "关键首屏资源存在过长串行依赖链",
+    "critical-request-chains": "关键首屏资源存在过长串行依赖链",
+    "font-display-insight": "Web 字体加载阻塞首屏文字渲染",
+    "font-display": "Web 字体加载阻塞首屏文字渲染",
+    "image-delivery-insight": "首屏图片传输体积与格式待优化",
+    "unsized-images": "图片缺少显式宽高导致布局偏移风险",
+    "forced-reflow-insight": "首屏存在强制同步布局（Forced Reflow）",
     "uses-text-compression": "未开启文本压缩（gzip/brotli）",
     "render-blocking-insight": "阻塞首屏渲染的资源",
     "render-blocking-resources": "阻塞首屏渲染的资源",
@@ -656,10 +691,20 @@ const MEASURED_COST_AUDIT_IDS = new Set([
   "bootup-time",
   "third-party-summary",
   "mainthread-work-breakdown",
-  "dom-size"
+  "dom-size",
+  "server-response-time",
+  "forced-reflow-insight"
 ]);
 
 function formatDiagnosticImpact(diag: DiagnosticAuditSummary): string {
+  if (diag.auditId === "server-response-time") {
+    const ms = diag.numericValue ?? diag.wastedMs;
+    return ms !== undefined && ms > 0 ? `TTFB 耗时 ${formatMsHuman(ms)}` : (diag.displayValue || "服务端响应偏慢");
+  }
+  if (diag.auditId === "forced-reflow-insight") {
+    const ms = diag.numericValue ?? diag.wastedMs;
+    return ms !== undefined && ms > 0 ? `重排耗时 ${formatMsHuman(ms)}` : (diag.displayValue || "存在强制重排");
+  }
   if (diag.auditId === "bootup-time") {
     const ms = diag.numericValue ?? diag.wastedMs;
     return ms !== undefined && ms > 0 ? `脚本执行耗时 ${formatMsHuman(ms)}` : (diag.displayValue || "脚本耗时偏高");

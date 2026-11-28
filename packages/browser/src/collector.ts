@@ -12,6 +12,7 @@ export interface DiagnosticAuditItem {
   scriptParseCompileMs?: number;
   blockingTimeMs?: number;
   cacheLifetimeMs?: number;
+  score?: number;
 }
 
 export interface DiagnosticAuditSummary {
@@ -56,6 +57,8 @@ export interface NetworkRequest {
   completedAt?: number;
   requestHeaders: Record<string, string | string[]>;
   responseHeaders: Record<string, string | string[]>;
+  /** 仅当来自完整 DevTools 响应事件时为 true；走 network-requests audit 回退时为 false，避免把“未采到响应头”误判为“服务器缺失配置”。 */
+  responseHeadersCaptured?: boolean;
 }
 
 export interface MeasurementFailure {
@@ -76,12 +79,21 @@ export interface MetricAggregate {
   sampleCount: number;
 }
 
+export interface HighVarianceMetric {
+  metric: string;
+  spreadRatio: number;
+  min: number;
+  max: number;
+  representative: number;
+}
+
 export interface MeasurementAggregate {
   representative: "median" | "single";
   stabilityVerified: boolean;
   sampleCount: number;
   metrics: MetricAggregate[];
   measurementIds: string[];
+  highVarianceMetrics?: HighVarianceMetric[];
 }
 
 export interface LighthouseRunnerOptions {
@@ -253,12 +265,27 @@ export function aggregateMeasurements(measurements: BrowserMeasurement[]): Measu
       sampleCount: sorted.length
     };
   }).sort((a, b) => a.metric.localeCompare(b.metric));
+  const highVarianceMetrics: HighVarianceMetric[] = metrics
+    .filter((item) =>
+      item.sampleCount >= 3
+      && ["lcpMs", "fcpMs", "tbtMs", "speedIndexMs"].includes(item.metric)
+      && item.representative >= 200
+      && (item.max - item.min) / item.representative > 0.35
+    )
+    .map((item) => ({
+      metric: item.metric,
+      spreadRatio: Number(((item.max - item.min) / item.representative).toFixed(2)),
+      min: item.min,
+      max: item.max,
+      representative: item.representative
+    }));
   return {
     representative: measurements.length === 1 ? "single" : "median",
-    stabilityVerified: measurements.length >= 3,
+    stabilityVerified: measurements.length >= 3 && highVarianceMetrics.length === 0,
     sampleCount: measurements.length,
     metrics,
-    measurementIds: measurements.map((measurement) => measurement.measurementId)
+    measurementIds: measurements.map((measurement) => measurement.measurementId),
+    ...(highVarianceMetrics.length > 0 ? { highVarianceMetrics } : {})
   };
 }
 
@@ -288,21 +315,32 @@ function projectMetrics(lhr: Record<string, unknown>, audits: Record<string, Rec
 }
 
 const KEY_DIAGNOSTIC_AUDITS = [
+  "server-response-time",
+  "redirects",
+  "lcp-discovery-insight",
+  "prioritize-lcp-image",
   "uses-text-compression",
   "render-blocking-insight",
   "render-blocking-resources",
+  "network-dependency-tree-insight",
+  "critical-request-chains",
+  "font-display-insight",
+  "font-display",
   "unused-javascript",
   "unused-css-rules",
   "duplicated-javascript",
   "cache-insight",
   "uses-long-cache-ttl",
+  "image-delivery-insight",
   "offscreen-images",
   "modern-image-formats",
   "uses-responsive-images",
   "uses-optimized-images",
+  "unsized-images",
   "bootup-time",
   "third-party-summary",
   "mainthread-work-breakdown",
+  "forced-reflow-insight",
   "dom-size",
   "uses-rel-preconnect",
   "legacy-javascript",
@@ -310,7 +348,7 @@ const KEY_DIAGNOSTIC_AUDITS = [
   "layout-shift-elements"
 ] as const;
 
-/** 提取 Lighthouse 12 具体瓶颈诊断项（压缩、缓存、图片全链路、无用/重复 JS、第三方脚本、主线程、DOM 规模、建连、HTTP/2、CLS 元素）。 */
+/** 提取 Lighthouse 12 具体瓶颈诊断项（TTFB、重定向、LCP 发现、压缩、缓存、字体、图片全链路、无用/重复 JS、第三方脚本、主线程、重排、DOM 规模、建连、HTTP/2、CLS 元素）。 */
 export function projectDiagnostics(audits: Record<string, Record<string, unknown>> | undefined): DiagnosticAuditSummary[] {
   if (!audits) return [];
   const results: DiagnosticAuditSummary[] = [];
@@ -322,10 +360,11 @@ export function projectDiagnostics(audits: Record<string, Record<string, unknown
     const mode = String(audit.scoreDisplayMode ?? "");
     if (score === 1 || mode === "notApplicable" || mode === "manual") continue;
     // insight 与旧 audit 去重（优先保留 LH12 insight，若不存在则回退旧 audit）
-    const logicalKey = auditId === "render-blocking-resources" ? "render-blocking"
-      : auditId === "render-blocking-insight" ? "render-blocking"
-      : auditId === "uses-long-cache-ttl" ? "cache"
-      : auditId === "cache-insight" ? "cache"
+    const logicalKey = auditId === "render-blocking-resources" || auditId === "render-blocking-insight" ? "render-blocking"
+      : auditId === "uses-long-cache-ttl" || auditId === "cache-insight" ? "cache"
+      : auditId === "prioritize-lcp-image" || auditId === "lcp-discovery-insight" ? "lcp-discovery"
+      : auditId === "critical-request-chains" || auditId === "network-dependency-tree-insight" ? "network-dependency"
+      : auditId === "font-display" || auditId === "font-display-insight" ? "font-display"
       : auditId;
     if (seenLogical.has(logicalKey)) continue;
     seenLogical.add(logicalKey);
@@ -353,6 +392,7 @@ export function projectDiagnostics(audits: Record<string, Record<string, unknown
       const scriptParseCompileMs = finiteNumber(item.scriptParseCompile);
       const blockingTimeMs = finiteNumber(item.blockingTime);
       const cacheLifetimeMs = finiteNumber(item.cacheLifetimeMs);
+      const itemScore = finiteNumber(item.score);
       return {
         ...(url ? { url } : {}),
         ...(label ? { label } : {}),
@@ -363,7 +403,8 @@ export function projectDiagnostics(audits: Record<string, Record<string, unknown
         ...(scriptingMs === undefined ? {} : { scriptingMs }),
         ...(scriptParseCompileMs === undefined ? {} : { scriptParseCompileMs }),
         ...(blockingTimeMs === undefined ? {} : { blockingTimeMs }),
-        ...(cacheLifetimeMs === undefined ? {} : { cacheLifetimeMs })
+        ...(cacheLifetimeMs === undefined ? {} : { cacheLifetimeMs }),
+        ...(itemScore === undefined ? {} : { score: itemScore })
       };
     }).filter((item) => Object.keys(item).length > 0);
 
@@ -475,6 +516,7 @@ function projectNetwork(logs: unknown): NetworkRequest[] {
       if (typeof response.protocol === "string" && response.protocol) existing.protocol = response.protocol;
       if (typeof params.type === "string" && params.type) existing.resourceType = params.type;
       existing.responseHeaders = redactHeaders((response.headers ?? {}) as Record<string, string | string[] | undefined>);
+      existing.responseHeadersCaptured = true;
     }
     if (entry.method === "Network.loadingFinished") {
       const params = entry.params as Record<string, unknown>;
@@ -496,8 +538,8 @@ function projectNetworkAuditItems(items: Array<Record<string, unknown>>): Networ
     const transferSize = typeof item.transferSize === "number" ? item.transferSize : undefined;
     const resourceSize = typeof item.resourceSize === "number" ? item.resourceSize : undefined;
     const protocol = typeof item.protocol === "string" && item.protocol ? item.protocol : undefined;
-    const startedAt = typeof item.startTime === "number" ? item.startTime : undefined;
-    const completedAt = typeof item.endTime === "number" ? item.endTime : undefined;
+    const startedAt = typeof item.startTime === "number" ? item.startTime / 1000 : undefined;
+    const completedAt = typeof item.endTime === "number" ? item.endTime / 1000 : undefined;
     const resourceType = typeof item.resourceType === "string" ? item.resourceType : undefined;
     return [{
       requestId: `audit_network_${index}`,
@@ -511,7 +553,8 @@ function projectNetworkAuditItems(items: Array<Record<string, unknown>>): Networ
       ...(startedAt === undefined ? {} : { startedAt }),
       ...(completedAt === undefined ? {} : { completedAt }),
       requestHeaders: {},
-      responseHeaders: mimeType ? { "content-type": mimeType } : {}
+      responseHeaders: mimeType ? { "content-type": mimeType } : {},
+      responseHeadersCaptured: false
     }];
   });
 }

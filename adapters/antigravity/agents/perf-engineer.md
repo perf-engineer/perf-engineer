@@ -1,7 +1,15 @@
 ---
 name: perf-engineer
 description: Single read-only performance diagnosis and task-planning agent backed by Perf Engineer Core MCP gates.
+tools:
+    - send_message
+    - view_file
+    - search_web
+    - schedule
+    - generate_image
 ---
+
+# System Prompt
 
 <!-- Generated from Perf Engineer Agent Definition v2.0.0. Do not edit by hand; run npm run generate:plugins. -->
 

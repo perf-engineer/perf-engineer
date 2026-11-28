@@ -48,9 +48,23 @@ export interface DiagnosticBottleneckEvidence {
   }>;
 }
 
+export interface ClsCausalEvidence {
+  shiftElements: Array<{
+    selector?: string;
+    label?: string;
+    score?: number;
+  }>;
+  unsizedImages: Array<{
+    url?: string;
+    label?: string;
+  }>;
+  unavailableReasons: string[];
+}
+
 export interface RuntimeIssueCausalEvidence {
   lcp?: LcpCausalEvidence;
   loading?: LoadingMetricEvidence;
+  cls?: ClsCausalEvidence;
   diagnostics?: DiagnosticBottleneckEvidence[];
 }
 
@@ -63,6 +77,7 @@ export interface LcpCausalEvidence {
   elementRenderDelayMs?: number;
   breakdownStatus: LcpBreakdownStatus;
   likelyBottleneck?: "server-response" | "resource-discovery-load" | "render-delay" | "css-blocking" | "main-thread" | "unknown";
+  contributingBottlenecks?: Array<"server-response" | "resource-discovery-load" | "render-delay" | "css-blocking" | "main-thread">;
   executionPlanningEligible: boolean;
   unavailableReasons: string[];
 }
