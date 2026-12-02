@@ -1,6 +1,6 @@
 {
   "name": "@perf-engineer/web",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "license": "MIT",
   "type": "module",
   "description": "Strictly read-only web performance diagnosis and task planning MCP server & installer for AI coding hosts.",
@@ -45,5 +45,6 @@
     "@modelcontextprotocol/sdk": "^1.12.1",
     "chrome-launcher": "^1.1.2",
     "lighthouse": "^12.6.0"
-  }
+  },
+  "mcpName": "io.github.perf-engineer/perf-engineer"
 }
