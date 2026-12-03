@@ -17,14 +17,15 @@ function printHelp(): void {
 
 用法:
   npx -y @perf-engineer/web                       启动 Stdio MCP 服务（供 AI 客户端连接）
-  npx -y @perf-engineer/web install <client>      一键安装到指定 AI 客户端
+  npx -y @perf-engineer/web install <client>      一键安装到指定 AI 客户端（默认用户全局，不修改当前仓库）
 
 支持的客户端 (<client>):
   ${SUPPORTED_CLIENTS.join(" | ")}
 
 install 可选参数:
-  --dir <path>    指定目标项目或插件目录（默认：Antigravity 写入 ~/.gemini/config/plugins/perf-engineer，其余写入当前工作目录）
-  --global        安装到用户全局目录（目前支持 cursor）
+  --project       安装到当前项目目录（写入仓库内隐藏配置目录，适用于团队共享）
+  --dir <path>    指定目标项目目录（配合 --project）或 Antigravity 插件目录
+  --global        安装到用户全局目录（已是默认行为，保留用于兼容）
   --dry-run       仅预览将写入的文件和后续步骤，不实际写盘
 
 其他参数:
@@ -33,14 +34,17 @@ install 可选参数:
 `);
 }
 
-function parseInstallFlags(args: string[]): { targetDir?: string; global: boolean; dryRun: boolean } {
+function parseInstallFlags(args: string[]): { targetDir?: string; project: boolean; global: boolean; dryRun: boolean } {
   let targetDir: string | undefined;
+  let project = false;
   let global = false;
   let dryRun = false;
 
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i]!;
-    if (arg === "--global") {
+    if (arg === "--project") {
+      project = true;
+    } else if (arg === "--global") {
       global = true;
     } else if (arg === "--dry-run") {
       dryRun = true;
@@ -60,7 +64,7 @@ function parseInstallFlags(args: string[]): { targetDir?: string; global: boolea
     }
   }
 
-  return { ...(targetDir ? { targetDir } : {}), global, dryRun };
+  return { ...(targetDir ? { targetDir } : {}), project, global, dryRun };
 }
 
 async function resolveGuidanceLock(): Promise<GuidanceLock | undefined> {
@@ -151,7 +155,8 @@ async function main(): Promise<void> {
       const options = parseInstallFlags(args.slice(2));
       const result = await installForClient(clientArg, options);
       const prefix = result.dryRun ? "[dry-run 预览] " : "";
-      process.stdout.write(`${prefix}已完成 ${result.client} 安装（目录：${result.targetRoot}）\n\n写入文件：\n`);
+      const scopeLabel = result.scope === "project" ? "项目级" : "用户全局";
+      process.stdout.write(`${prefix}已完成 ${result.client} ${scopeLabel}安装（目录：${result.targetRoot}）\n\n写入文件：\n`);
       for (const file of result.writtenFiles) {
         process.stdout.write(`  - ${file}\n`);
       }

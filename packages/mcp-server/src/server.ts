@@ -17,12 +17,29 @@ export interface PerfEngineerMcpServerHandle {
   getClientInfo(): McpClientInfo | undefined;
 }
 
+export const PERF_ENGINEER_MCP_INSTRUCTIONS = [
+  "Perf Engineer is a strictly read-only web performance diagnostic MCP server.",
+  "Read-only rules during any diagnostic run:",
+  "- Never write, edit, create, or delete files inside the diagnosed repository.",
+  "- Never run shell, build, test, dependency-install, Git, deployment, or patch commands against the diagnosed repository.",
+  "- Never inspect, log, or request browser cookies, localStorage/sessionStorage values, passwords, or auth tokens.",
+  "- Never claim performance improved during an initial diagnosis; only a separate comparable retest can establish improvement.",
+  "Diagnostic workflow:",
+  "1. Collect target URL, local repository path, and whether login is required.",
+  "2. Call perf_create_run -> perf_confirm_scenario -> (if login required: perf_begin_login -> perf_confirm_login) -> perf_start_measurement -> poll perf_get_operation.",
+  "3. Call perf_claim_source_phase, then perf_get_sop, perf_get_evidence, and perf_read_anchor before calling perf_submit_claims.",
+  "4. Call perf_claim_task_phase -> perf_submit_tasks -> perf_compile_artifacts, then stop and report the published artifact paths."
+].join("\n");
+
 /** 薄 MCP 适配层：只做参数归一化、预算裁剪、clientInfo 记录与进度桥接，不承载任何诊断判断。 */
 export function createPerfEngineerMcpServer(options: PerfEngineerMcpServerOptions): PerfEngineerMcpServerHandle {
   const maxResponseBytes = options.maxResponseBytes ?? DEFAULT_MAX_MCP_RESPONSE_BYTES;
   const server = new Server(
     { name: "perf-engineer", version: PROTOCOL_VERSION },
-    { capabilities: { tools: {} } }
+    {
+      capabilities: { tools: {} },
+      instructions: PERF_ENGINEER_MCP_INSTRUCTIONS
+    }
   );
   const operationProgressTokens = new Map<string, string | number>();
 

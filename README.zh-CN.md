@@ -1,30 +1,36 @@
 # Perf Engineer
 
-[English](https://github.com/perf-engineer/perf-engineer/blob/main/README.md) | **简体中文**
+[English](README.md) | **简体中文**
 
 [![npm version](https://img.shields.io/npm/v/@perf-engineer/web)](https://www.npmjs.com/package/@perf-engineer/web)
 [![CI](https://github.com/perf-engineer/perf-engineer/actions/workflows/ci.yml/badge.svg)](https://github.com/perf-engineer/perf-engineer/actions/workflows/ci.yml)
 [![Node.js](https://img.shields.io/badge/node-%3E%3D22.13.0-brightgreen)](#环境要求)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-面向 Antigravity、Cursor、Claude Code、Codex 与 VS Code 等 AI 编程宿主的只读 Web 首屏性能诊断 MCP Server。基于真实 Chrome 与 Lighthouse 12 多次采样并结合只读源码排查，输出面向团队的问题分析报告（`report.md`）与可直接交给人或 AI 逐项执行的优化施工单（`perf-tasks.md`）。
-
-## 特性
-
-- 真实 Chrome + Lighthouse 12 多次采样取中位数，优先定位影响首屏的最大资源、图片、脚本与接口瓶颈
-- 诊断过程严格只读，不修改业务仓库代码，不执行构建、依赖安装或 Git 操作
-- 自动核对线上运行产物与本地代码仓库的一致性，存在版本差异时拆分线上运维、线上发版与本地代码任务
-- 内置 6 维首屏排查清单，无需额外依赖即可运行，也支持按团队规范扩展
-- 支持在优化上线后沿用同一设备、网络与登录条件发起复测，以实测中位数对比前后变化
+Perf Engineer 是个只读的 MCP 服务，用来查网页首屏为什么慢。它在本机用 Chrome 和 Lighthouse 12 测速，编程助手根据实测数据查本地源码，最后由工具生成报告和优化任务清单。
 
 ## 环境要求
 
-- [Node.js](https://nodejs.org/) `>= 22.13.0`
-- 本机已安装 Chrome 或 Chromium
+本机需要 [Node.js](https://nodejs.org/) 22.13.0 或更高版本，以及 Chrome 或 Chromium。如果页面需要登录，还要能打开浏览器窗口。
 
 ## 快速开始
 
-在支持 MCP 的客户端中添加如下标准配置即可直接运行（无需克隆源码仓库）：
+在你的 AI 编程客户端里全局注册一次 `@perf-engineer/web` 即可，不需要往被排查的业务仓库里添加任何文件。MCP 服务在握手时会自动下发只读诊断协议说明。
+
+### 方式一：使用客户端原生命令/配置（推荐）
+
+**Codex**
+
+```sh
+codex mcp add perf-engineer -- npx -y @perf-engineer/web
+```
+
+**Claude Code**
+
+```sh
+claude mcp add -s user perf-engineer -- npx -y @perf-engineer/web
+```
+
+**Cursor、VS Code 及其他支持 `mcpServers` JSON 配置的客户端**
 
 ```json
 {
@@ -37,175 +43,75 @@
 }
 ```
 
-也可以按具体客户端使用内置安装命令一键写入配置和只读规则：
+### 方式二：一键全局安装（附带 Skill / Antigravity 钩子）
 
-<details>
-<summary>Antigravity（含防误写 Hook 保护）</summary>
+如果希望一并安装 `perf-diagnose` 技能（Codex / Claude Code）或 Antigravity 的 `PreToolUse` 只读拦截钩子，可在任意目录运行安装命令。默认全部写入用户全局目录，不修改业务仓库。
 
-```bash
-npx -y @perf-engineer/web install antigravity
-```
-
-命令会将插件包写入 `~/.gemini/config/plugins/perf-engineer`，重启或重载 Antigravity 插件后生效。
-
-</details>
-
-<details>
-<summary>Cursor</summary>
-
-在目标项目根目录执行：
-
-```bash
-npx -y @perf-engineer/web install cursor
-```
-
-会安全合并 `.cursor/mcp.json`（保留已有配置）并写入 `.cursor/rules/perf-engineer.mdc`。加 `--global` 参数可安装到 `~/.cursor/mcp.json`。
-
-</details>
-
-<details>
-<summary>Claude Code</summary>
-
-使用 Claude CLI 添加全局配置：
-
-```bash
-claude mcp add perf-engineer -- npx -y @perf-engineer/web
-```
-
-或在目标项目根目录执行 `npx -y @perf-engineer/web install claude-code` 生成 `.mcp.json`。
-
-</details>
-
-<details>
-<summary>Codex</summary>
-
-在目标项目根目录执行：
-
-```bash
+```sh
 npx -y @perf-engineer/web install codex
 ```
 
-若配置全局 `~/.codex/config.toml`：
+| 客户端 | 参数 | 默认用户全局安装内容（不修改业务仓库） |
+| --- | --- | --- |
+| Antigravity | `antigravity` | 安装完整插件到 `~/.gemini/config/plugins/perf-engineer`。诊断期间，`PreToolUse` 钩子会拦截受支持的编辑工具对仓库的写入，以及在仓库相关目录下执行的终端命令。装完重新加载插件。 |
+| Codex | `codex` | 幂等合入 `~/.codex/config.toml` 的 `[mcp_servers.perf-engineer]`，并将技能装到 `~/.agents/skills/perf-diagnose/SKILL.md`。 |
+| Claude Code | `claude-code` | 合入用户级 `~/.claude.json`，并将技能装到 `~/.claude/skills/perf-diagnose/SKILL.md`。 |
+| Cursor | `cursor` | 合入用户级 `~/.cursor/mcp.json`。 |
+| VS Code | `vscode` | 合入用户级 VS Code `mcp.json`（如 macOS 下的 `~/Library/Application Support/Code/User/mcp.json`）。 |
 
-```toml
-[mcp_servers.perf-engineer]
-command = "npx"
-args = ["-y", "@perf-engineer/web"]
-```
-
-</details>
-
-<details>
-<summary>VS Code</summary>
-
-在目标项目根目录执行：
-
-```bash
-npx -y @perf-engineer/web install vscode
-```
-
-或手动配置 `.vscode/mcp.json`：
-
-```json
-{
-  "servers": {
-    "perf-engineer": {
-      "type": "stdio",
-      "command": "npx",
-      "args": ["-y", "@perf-engineer/web"]
-    }
-  }
-}
-```
-
-</details>
+用 `--dry-run` 可先预览写入文件。如确需在团队仓库内共享项目级配置，可显式加上 `--project`（可选配合 `--dir <path>`）。
 
 ## 使用方式
 
-### 公开页面诊断
+告诉助手页面地址、本地代码在哪儿，以及页面是否需要登录。
 
-> 用 perf-engineer 诊断 `https://shop.example.com/`，本地代码仓库在 `/path/to/storefront`，不需要登录。
+> 用 perf-engineer 查一下 `https://shop.example.com/` 为什么首屏慢。本地代码在 `/path/to/storefront`，页面不用登录。
 
-### 需要登录的页面
+请用可信的 HTTP 或 HTTPS 地址。`localhost` 和常见的私网 IP 会被目标地址检查拦住。如果页面需要登录，Perf Engineer 会用临时浏览器配置打开 Chrome。手动登录后，告诉助手继续。
 
-> 用 perf-engineer 诊断 `https://app.example.com/dashboard`，本地代码仓库在 `/path/to/app`，需要登录。
+默认用桌面视口、模拟 4G 和冷缓存。Lighthouse 最多尝试 5 次，拿到 3 个成功样本就停，用实际采到的数据算中位数。少于 3 个样本时，无法确认测量是否稳定。
 
-运行到登录步骤时，会自动打开一个隔离的 Chrome 窗口供你手动登录（支持扫码、验证码或双因素认证）；登录完成后通知 AI 继续测速即可，工具不会读取或记录密码、Cookie、本地存储或 Token。
+助手会核对线上产物和本地代码是否对应，证据不足就标为未知。助手引用源码时，Perf Engineer 会检查文件是否在目标仓库内，并核对文件哈希和对应行的内容。
 
-### 执行施工单
+先看报告，再按任务清单里的步骤改动和验收。改动上线后，带上基线运行 ID 让助手复测。Perf Engineer 会沿用上次的测试配置，对比两次的中位数。
 
-诊断结束后会直接返回 `perf-tasks.md` 路径。你可以自己按优先级改，也可以把文件发给 AI 执行：
+## 输出文件
 
-> 按这份 `perf-tasks.md` 逐项完成优化，每完成一项跑一下里面的验收步骤。
-
-### 上线后复测
-
-优化部署完成后，沿用上次的测速条件重跑一次，直接对比前后指标：
-
-> 用 perf-engineer 复测 `https://shop.example.com/`，对比上次诊断结果。
-
-## 输出产物
-
-每次运行的结果统一写入 `~/.perf-engineer/data/runs/<run-id>/`：
+诊断完成后，默认把结果写到 `~/.perf-engineer/data/runs/<run-id>/`。要换数据目录，把 `PERF_ENGINEER_DATA_DIR` 设为待排查仓库以外的路径。
 
 ```text
 ~/.perf-engineer/data/runs/<run-id>/
-├── report.md          # 性能诊断报告（核心结论、实测对比、线上/本地问题与排查覆盖）
-├── perf-tasks.md      # 性能优化施工单（修改范围、具体步骤、低成本验收与回滚方式）
-├── manifest.json      # 场景配置、耗时汇总与审计记录
-└── evidence/          # 首屏截图、网络请求列表与 Lighthouse 诊断原始明细
+├── report.md
+├── perf-tasks.md
+├── manifest.json
+└── evidence/
+    ├── measurement-summary.json
+    ├── network.json
+    ├── diagnostics.json
+    └── screenshot.png               # Lighthouse 采到截图时才有
 ```
 
-以下为一次真实电商首页诊断（已脱敏）的实测汇总，完整报告与施工单见 `examples/`：
+示例里的商城首页在桌面端测了 3 次，LCP 中位数是 12.2 秒。可以直接看[诊断报告](examples/storefront-report.md)和[优化任务清单](examples/storefront-tasks.md)。
 
-| 用户体验指标 | 实测中位数 | 参考阈值 | 状态 |
-| --- | ---: | ---: | --- |
-| 综合性能分 | 42 分 | ≥ 85 分 | ❌ 偏低 |
-| 首次内容绘制（FCP） | 1.5 秒 | ≤ 1.8 秒 | ✅ 正常 |
-| 最大内容绘制（LCP） | 12.2 秒 | ≤ 2.5 秒 | ❌ 太慢 |
-| 视觉完成指数（Speed Index） | 9.8 秒 | ≤ 3.4 秒 | ❌ 严重卡顿 |
-| 总阻塞时间（TBT） | 429 毫秒 | ≤ 200 毫秒 | ⚠️ 偏高 |
-| 累积布局偏移（CLS） | 0.01 | ≤ 0.10 | ✅ 正常 |
+## 只读权限
 
-- [完整诊断报告示例（report.md）](examples/storefront-report.md)
-- [完整优化施工单示例（perf-tasks.md）](examples/storefront-tasks.md)
+MCP 工具对目标仓库只有读取权限。构建、安装依赖、执行 Git 命令和发布要在诊断之外单独进行。Cursor 和 Codex 的规则是给助手看的。报告根据客户端配置记录只读保护级别。
 
-## 排查范围与自定义
-
-内置排查清单覆盖以下 6 个首屏优化方向，不依赖外部技能库即可直接运行：
-
-| 排查方向 | 主要检查内容 |
-| --- | --- |
-| Bundle 瘦身与拆包 | UI/工具库按需引入、公共包拆分非首屏重依赖、重复库与旧版 Polyfill |
-| 网络资源调度 | 关键跨域 `preconnect` / `dns-prefetch`、`preload` 与 `prefetch` 误用与双拉问题 |
-| 图片全链路 | CDN 裁剪尺寸与 WebP/AVIF 转换、首屏外与轮播非首帧 `loading="lazy"`、本地大图压缩 |
-| 渲染与执行时机 | 默认隐藏弹窗提前挂载、长页面下方区块懒加载、统计与支付 SDK 延后加载、首屏透明延迟动画 |
-| 缓存与传输策略 | 带哈希静态资源强缓存、入口 HTML 协商缓存、`br`/`gzip`/`zstd` 压缩与 HTTP/2 |
-| 接口瀑布与主线程长任务 | 冷启动重复请求、串行接口链、子请求扇出与过大的 DOM 节点规模 |
-
-如需增加团队内部规范，直接编辑 [packages/guidance/playbooks/first-screen-sop.md](packages/guidance/playbooks/first-screen-sop.md) 后重新构建即可生效。
-
-## 安全与边界
-
-- 诊断期间不会修改目标仓库中的任何文件，也不会执行构建、安装或 Git 命令
-- 不会读取、记录或索取浏览器 Cookie、`localStorage`/`sessionStorage`、密码或 Token
-- 初始只读诊断不会宣称性能已经改善，只有在修改部署并完成同场景复测后才会给出对比结论
+登录会话由 Chrome 存在临时配置目录里。网络请求记录会遮掉已识别的敏感请求头、响应头和 URL 参数。截图可能拍到页面上显示的账号信息。细节见[安全说明](SECURITY.md)。
 
 ## 本地开发
 
-```bash
-git clone https://github.com/perf-engineer/perf-engineer.git
-cd perf-engineer
-npm install
+进入本项目的仓库根目录，运行下面的命令。
+
+```sh
+npm ci
 npm run build
-npm run build:web
 npm run check
+npm run check:plugins
+npm run build:web
 npm test
 ```
 
-## 相关文档与许可证
+`check:plugins` 检查客户端插件文件是否与生成源一致，`build:web` 在 `packages/web` 下生成 npm 包的发布文件。要增补 JavaScript、图片或缓存等首屏排查项，改[内置排查清单](packages/guidance/playbooks/first-screen-sop.md)，再跑一次 `npm run build:web`。
 
-- [项目架构](docs/ARCHITECTURE.md)
-- [贡献指南](CONTRIBUTING.md)
-- [安全策略](SECURITY.md)
-- 基于 [MIT License](LICENSE) 开源
+[架构说明](docs/ARCHITECTURE.md) · [贡献指南](CONTRIBUTING.md) · [MIT 许可证](LICENSE)

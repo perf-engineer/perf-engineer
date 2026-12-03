@@ -1,6 +1,6 @@
 {
   "name": "@perf-engineer/web",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "license": "MIT",
   "type": "module",
   "description": "Strictly read-only web performance diagnosis and task planning MCP server & installer for AI coding hosts.",
